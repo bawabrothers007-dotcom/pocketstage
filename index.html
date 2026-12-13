@@ -1,0 +1,729 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pocketstage</title>
+<style>html,body{margin:0}body{padding-top:max(8px,env(safe-area-inset-top,0px));padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}</style>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A phone-friendly 3D animation studio for making stickman and 3D character films. Pose characters, build sets, place camera shots on a timeline, add subtitles and voice, record video, and give plain-language directions to Claude to build scenes. Similar to a pocket Blender or stick figure animator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: stage on top, transport under it, tabbed tool panel below; two columns on wide screens. */
+:root{--bg:#eef1f4;--panel:#fff;--line:#d3dae1;--fg:#161b20;--muted:#586470;--accent:#b45309;--accent-fg:#fff;--chip:#e3e8ed;--chip-on:#161b20;--chip-on-fg:#fff;--bad:#b91c1c;--ok:#15803d;
+--fh:"Space Grotesk",system-ui,sans-serif;--fb:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151a;--panel:#192027;--line:#2a343d;--fg:#e8edf1;--muted:#93a0ac;--accent:#f0b429;--accent-fg:#1a1300;--chip:#232c34;--chip-on:#e8edf1;--chip-on-fg:#11151a;--bad:#f87171;--ok:#4ade80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151a;--panel:#192027;--line:#2a343d;--fg:#e8edf1;--muted:#93a0ac;--accent:#f0b429;--accent-fg:#1a1300;--chip:#232c34;--chip-on:#e8edf1;--chip-on-fg:#11151a;--bad:#f87171;--ok:#4ade80;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:14px/1.4 var(--fb);padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#app{height:100%;max-width:1180px;margin:0 auto;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;grid-template-columns:minmax(0,1fr)}
+#top{display:flex;align-items:baseline;gap:10px}
+h1{font:700 18px var(--fh);margin:0;letter-spacing:.01em}
+h3{font:700 12px var(--fh);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+.muted{color:var(--muted)}#stat{font-size:12px;margin-left:auto;text-align:right}
+#stagecol{min-width:0}
+#stage{position:relative;width:100%;height:200px;margin:0 auto;background:#000;border-radius:6px;overflow:hidden;touch-action:none}
+#cv{width:100%;height:100%;display:block}
+#sub{position:absolute;left:4%;right:4%;bottom:7%;text-align:center;color:#fff;font:600 clamp(12px,3.4vw,22px)/1.25 var(--fb);text-shadow:0 0 3px #000,0 1px 4px #000,0 0 8px #000;pointer-events:none}
+#badge{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:3px 8px;border-radius:4px;pointer-events:none}
+#transport{display:flex;align-items:center;gap:8px;margin-top:8px}
+#scrub{flex:1;min-width:0;accent-color:var(--accent);height:28px}
+#tm{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);white-space:nowrap}
+#side{min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}
+#tabs button{flex:1 0 auto;min-height:44px;padding:0 14px;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:600 13px var(--fb)}
+#tabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
+#panel{flex:1;min-height:0;overflow:auto;padding:12px 14px 20px}
+#panel section{display:none}#panel section.on{display:block}
+button,select,input,textarea{font:inherit;color:inherit}
+.b{min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--chip);font-weight:500;cursor:pointer}
+.b.pri{background:var(--accent);color:var(--accent-fg);border-color:transparent;font-weight:600}
+.b.chip.on,.chips .b.on{background:var(--chip-on);color:var(--chip-on-fg);border-color:transparent}
+.b:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chips .b{min-height:36px;padding:0 11px;font-size:13px}
+textarea,input[type=text],input[type=number],select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+input[type=color]{width:44px;height:36px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+label{font-size:12px;color:var(--muted);display:block}
+label.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--fg)}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 12px}
+.out{margin-top:8px;font-size:13px;white-space:pre-wrap;min-height:20px;color:var(--muted)}
+.out.err{color:var(--bad)}.out.ok{color:var(--ok)}
+ol.list{list-style:none;margin:0;padding:0}
+ol.list li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+ol.list li button.t{flex:1;text-align:left;background:none;border:0;padding:4px 0;min-height:32px;cursor:pointer}
+ol.list .x{background:none;border:0;color:var(--bad);min-width:36px;min-height:36px;font-size:18px;cursor:pointer}
+.tag{font-variant-numeric:tabular-nums;color:var(--muted);min-width:44px;display:inline-block}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
+video{width:100%;max-height:260px;background:#000;border-radius:6px;margin-top:8px}
+.sl{display:grid;grid-template-columns:26px 1fr 40px;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.sl output{font-variant-numeric:tabular-nums;text-align:right}
+@media (min-width:900px){
+ #app{grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr);grid-template-rows:auto minmax(0,1fr)}
+ #top{grid-column:1/-1}
+ #stagecol{grid-row:2}#side{grid-row:2}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<div id="app">
+<header id="top"><h1>Pocketstage</h1><span id="stat" class="muted">Ready</span></header>
+<main id="stagecol">
+ <div id="stage"><canvas id="cv"></canvas><div id="sub"></div><div id="badge" hidden></div></div>
+ <div id="transport"><button id="bPlay" class="b pri" style="min-width:68px">Play</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline position"><span id="tm">0:00.0 / 0:12.0</span><button id="bVoice" class="b chip" aria-pressed="false">Voice off</button></div>
+</main>
+<aside id="side">
+ <nav id="tabs" aria-label="Tools"><button data-t="ask" class="on">Ask</button><button data-t="cast">Cast</button><button data-t="pose">Act</button><button data-t="set">Set</button><button data-t="shots">Shots</button><button data-t="out">Export</button></nav>
+ <div id="panel">
+  <section data-p="ask" class="on">
+   <label for="askIn">Describe the scene or the next shot</label>
+   <textarea id="askIn" rows="3" placeholder="Two stickmen argue in a park. The tall one gets angry and punches the other, who falls over. Start wide, then cut to a close-up."></textarea>
+   <div class="row"><button id="bAsk" class="b pri">Ask Claude</button><button id="bStopAsk" class="b" hidden>Stop</button><label class="chk"><input type="checkbox" id="askNew"> Start a new film</label></div>
+   <div id="askOut" class="out" aria-live="polite"></div>
+   <h3>Ideas</h3><div class="chips" id="ideas"></div>
+   <details><summary>Use Claude from the chat instead</summary>
+    <p class="muted">Copy the guide, paste it into your chat with Claude, describe your scene, then paste Claude's JSON reply here.</p>
+    <div class="row"><button id="bCopyGuide" class="b">Copy command guide</button></div>
+    <label for="jsonIn">Paste JSON commands</label><textarea id="jsonIn" rows="5" spellcheck="false" placeholder='{"cmds":[ ... ]}'></textarea>
+    <div class="row"><button id="bRunJson" class="b pri">Run JSON</button></div><div id="jsonOut" class="out"></div>
+   </details>
+  </section>
+  <section data-p="cast">
+   <div class="row"><button class="b pri" data-add="stick">+ Stickman</button><button class="b pri" data-add="toon">+ 3D character</button></div>
+   <div class="chips" id="cast"></div>
+   <div id="actorEd" hidden>
+    <div class="g2"><div><label for="aName">Name</label><input id="aName" type="text"></div><div><label for="aScale">Size <output id="aScaleV"></output></label><input id="aScale" type="range" min="0.5" max="2" step="0.05"></div></div>
+    <div class="row"><div><label for="aColor">Color</label><input id="aColor" type="color"></div><div id="toonCols" class="row" style="margin:0"><div><label for="aPants">Pants</label><input id="aPants" type="color"></div><div><label for="aHair">Hair</label><input id="aHair" type="color"></div><div><label for="aSkin">Skin</label><input id="aSkin" type="color"></div></div></div>
+    <div class="row"><button id="bDelActor" class="b" style="color:var(--bad)">Delete character</button></div>
+   </div>
+   <h3>Timeline of this character</h3><ol class="list" id="clipList"></ol>
+  </section>
+  <section data-p="pose">
+   <div class="muted" id="selName">Pick a character in Cast.</div>
+   <h3>Do an action at the playhead</h3><div class="chips" id="acts"></div>
+   <div class="row"><button id="bWalkTap" class="b">Walk to tap</button><button id="bTurnL" class="b">Turn left</button><button id="bTurnR" class="b">Turn right</button><button id="bRunTap" class="b">Run to tap</button></div>
+   <h3>Say a line</h3><div class="row" style="flex-wrap:nowrap"><input id="sayIn" type="text" placeholder="Type dialogue"><button id="bSay" class="b pri">Say</button></div>
+   <h3>Pose by hand</h3><div class="chips" id="presets"></div><div class="chips" id="joints"></div>
+   <div class="sl"><span>X</span><input id="jx" type="range" min="-180" max="180" step="1"><output id="jxv">0</output></div>
+   <div class="sl"><span>Y</span><input id="jy" type="range" min="-180" max="180" step="1"><output id="jyv">0</output></div>
+   <div class="sl"><span>Z</span><input id="jz" type="range" min="-180" max="180" step="1"><output id="jzv">0</output></div>
+   <div class="sl"><span>Hip</span><input id="jh" type="range" min="-90" max="30" step="1"><output id="jhv">0</output></div>
+   <div class="row"><button id="bHold" class="b pri">Hold this pose here</button><button id="bResetPose" class="b">Reset</button></div>
+  </section>
+  <section data-p="set">
+   <div class="g2"><div><label for="sSky">Sky</label><input id="sSky" type="color"></div><div><label for="sGround">Ground</label><input id="sGround" type="color"></div></div>
+   <div class="row"><label class="chk"><input type="checkbox" id="sGrid"> Show floor grid</label></div>
+   <h3>Add props</h3><div class="chips" id="propAdd"></div><div class="chips" id="props"></div>
+   <div id="propEd" hidden>
+    <div class="sl"><span>X</span><input id="pX" type="range" min="-30" max="30" step="0.1"><output id="pXv"></output></div>
+    <div class="sl"><span>Z</span><input id="pZ" type="range" min="-30" max="30" step="0.1"><output id="pZv"></output></div>
+    <div class="sl"><span>Up</span><input id="pY" type="range" min="0" max="10" step="0.1"><output id="pYv"></output></div>
+    <div class="sl"><span>Size</span><input id="pS" type="range" min="0.2" max="12" step="0.1"><output id="pSv"></output></div>
+    <div class="sl"><span>Turn</span><input id="pR" type="range" min="-180" max="180" step="1"><output id="pRv"></output></div>
+    <div class="row"><div><label for="pC">Color</label><input id="pC" type="color"></div><button id="bDelProp" class="b" style="color:var(--bad)">Delete prop</button></div>
+   </div>
+  </section>
+  <section data-p="shots">
+   <p class="muted">Drag the stage to orbit, pinch to zoom, two fingers to pan. Shots are placed at the playhead.</p>
+   <div class="row"><label class="chk"><input type="radio" name="cm" id="cmCut" checked> Cut</label><label class="chk"><input type="radio" name="cm" id="cmGlide"> Glide for 1.5 s</label><label class="chk"><input type="checkbox" id="cBoth"> Frame everyone</label></div>
+   <div class="chips" id="shotBtns"></div>
+   <div class="row"><button id="bKeyView" class="b pri">Key this view</button><button id="bClearCam" class="b">Clear shots</button></div>
+   <h3>Shot list</h3><ol class="list" id="camList"></ol>
+  </section>
+  <section data-p="out">
+   <h3>Frame</h3><div class="chips" id="aspects"></div>
+   <div class="g2"><div><label for="xH">Quality</label><select id="xH"><option value="480">480p, fast</option><option value="720" selected>720p</option><option value="1080">1080p, heavy</option></select></div><div><label for="xDur">Film length, seconds</label><input id="xDur" type="number" min="1" max="600" step="0.5"></div></div>
+   <div class="row"><button id="bRec" class="b pri">Record video</button><button id="bCancelRec" class="b" hidden>Cancel</button></div>
+   <div id="recOut" class="out"></div>
+   <div id="recBox" hidden><video id="recVid" controls playsinline></video><div class="row"><button id="bSaveVid" class="b pri">Save video</button></div></div>
+   <p class="muted">Subtitles are in the video. Voice plays live but is not recorded into the file; use your phone's screen recorder with sound if you need the voices.</p>
+   <h3>Project</h3>
+   <div class="row"><button id="bSaveProj" class="b">Save project file</button><button id="bLoadProj" class="b">Open project file</button><input id="fileProj" type="file" accept=".json,application/json" hidden></div>
+   <div class="row"><button id="bDemo" class="b">Load demo film</button><button id="bNew" class="b" style="color:var(--bad)">Clear everything</button></div>
+   <div id="projOut" class="out"></div>
+  </section>
+ </div>
+</aside>
+</div>
+<script src="three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const D2R=Math.PI/180;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+const num=(v,d)=>{v=Number(v);return isFinite(v)?v:d};
+const hexc=(v,d)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:d;
+const uid=p=>p+Math.random().toString(36).slice(2,6);
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60);return m+':'+(t%60).toFixed(1).padStart(4,'0')};
+function blank(){return{sky:'#bfe3ff',ground:'#7bbf6a',grid:false,aspect:'16:9',dur:20,actors:[],props:[],cams:[]}}
+let S=blank();
+
+/* ---------- poses ---------- */
+const J=['spine','head','lArm','lFore','rArm','rFore','lLeg','lShin','rLeg','rShin'];
+const JN={spine:'Body',head:'Head',lArm:'L arm',lFore:'L elbow',rArm:'R arm',rFore:'R elbow',lLeg:'L leg',lShin:'L knee',rLeg:'R leg',rShin:'R knee'};
+function mkPose(o){const p={hip:0,root:[0,0,0]};J.forEach(j=>p[j]=[0,0,0]);for(const k in(o||{})){const v=o[k];if(k==='hip')p.hip=num(v,0);else if(Array.isArray(v)&&p[k])p[k]=[num(v[0],0),num(v[1],0),num(v[2],0)]}return p}
+function bl(a,b,t){const r={hip:lerp(a.hip,b.hip,t),root:a.root.map((v,i)=>lerp(v,b.root[i],t))};J.forEach(j=>r[j]=a[j].map((v,i)=>lerp(v,b[j][i],t)));return r}
+const IDLE=mkPose({lArm:[0,0,6],rArm:[0,0,-6],lFore:[-8,0,0],rFore:[-8,0,0]});
+const withIdle=o=>{const p=bl(IDLE,IDLE,0);for(const k in o){if(k==='hip')p.hip=o[k];else p[k]=o[k].slice()}return p};
+const PRE={
+ idle:IDLE,
+ sit:withIdle({hip:-0.45,lLeg:[-90,0,0],rLeg:[-90,0,0],lShin:[90,0,0],rShin:[90,0,0],lArm:[-25,0,8],rArm:[-25,0,-8],lFore:[-60,0,0],rFore:[-60,0,0]}),
+ handsup:withIdle({lArm:[0,0,165],rArm:[0,0,-165],lFore:[0,0,0],rFore:[0,0,0]}),
+ angry:withIdle({lArm:[-60,0,20],rArm:[-60,0,-20],lFore:[-110,0,0],rFore:[-110,0,0],head:[12,0,0],spine:[10,0,0]}),
+ sad:withIdle({head:[38,0,0],spine:[16,0,0],lArm:[0,0,4],rArm:[0,0,-4]}),
+ point:withIdle({rArm:[-90,0,-12],rFore:[0,0,0],head:[0,-10,0]}),
+ crouch:withIdle({hip:-0.32,lLeg:[-70,0,0],rLeg:[-70,0,0],lShin:[105,0,0],rShin:[105,0,0],spine:[28,0,0],lArm:[-30,0,15],rArm:[-30,0,-15]}),
+ lying:withIdle({root:[-90,0,0],hip:-0.74,lArm:[0,0,40],rArm:[0,0,-40]})
+};
+const PRENAMES={idle:'Stand',sit:'Sit',handsup:'Hands up',angry:'Angry',sad:'Sad',point:'Point',crouch:'Crouch',lying:'Lie down'};
+
+/* ---------- 3D scene ---------- */
+const stage=$('stage'),cv=$('cv');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(S.sky);
+scene.add(new THREE.HemisphereLight(0xffffff,0x778899,0.95));
+const sun=new THREE.DirectionalLight(0xffffff,0.75);sun.position.set(6,12,8);scene.add(sun);
+const groundM=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshLambertMaterial({color:S.ground}));
+groundM.rotation.x=-Math.PI/2;scene.add(groundM);
+const gridH=new THREE.GridHelper(60,60,0x000000,0x000000);gridH.position.y=0.01;gridH.material.transparent=true;gridH.material.opacity=0.25;gridH.visible=false;scene.add(gridH);
+const camera=new THREE.PerspectiveCamera(50,16/9,0.1,600);
+const actorLayer=new THREE.Group(),propLayer=new THREE.Group();scene.add(actorLayer,propLayer);
+
+/* ---------- rig ---------- */
+const bm=(c,flat)=>flat?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c});
+function limb(parent,pos,len,r,m,cap){const g=new THREE.Group();g.position.set(pos[0],pos[1],pos[2]);const me=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,10),m);me.position.y=-len/2;g.add(me);if(cap)g.add(new THREE.Mesh(new THREE.SphereGeometry(r,10,8),m));parent.add(g);return g}
+function ball(parent,r,m,x,y,z){const s=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),m);s.position.set(x,y,z);parent.add(s);return s}
+function buildRig(a){
+ const stick=a.type==='stick',root=new THREE.Group(),hips=new THREE.Group();hips.position.y=0.92;root.add(hips);
+ const mMain=bm(a.color,stick),mPants=bm(stick?a.color:a.pants,stick),mSkin=bm(stick?a.color:a.skin,stick),mHair=bm(a.hair,false);
+ const j={hips},th=stick?0.035:0.07;
+ const spine=new THREE.Group();hips.add(spine);j.spine=spine;
+ const torso=new THREE.Mesh(new THREE.CylinderGeometry(stick?th:0.15,stick?th:0.13,0.6,12),mMain);torso.position.y=0.3;spine.add(torso);
+ if(!stick){const pv=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.15,0.16,12),mPants);pv.position.y=-0.02;hips.add(pv)}
+ const head=new THREE.Group();head.position.y=0.6;spine.add(head);j.head=head;
+ ball(head,stick?0.15:0.17,mSkin,0,0.17,0);
+ if(stick){const nose=new THREE.Mesh(new THREE.ConeGeometry(0.03,0.08,8),mSkin);nose.rotation.x=Math.PI/2;nose.position.set(0,0.17,0.17);head.add(nose)}
+ else{const hr=new THREE.Mesh(new THREE.SphereGeometry(0.18,16,10,0,Math.PI*2,0,Math.PI*0.55),mHair);hr.position.set(0,0.19,-0.01);hr.rotation.x=-0.15;head.add(hr);
+  const em=new THREE.MeshBasicMaterial({color:0x111111});ball(head,0.025,em,-0.065,0.19,0.155);ball(head,0.025,em,0.065,0.19,0.155)}
+ const sx=stick?0.0:0.2;
+ [['l',1],['r',-1]].forEach(([s,sg])=>{
+  const arm=limb(spine,[sg*(stick?0.01:0.21),0.55,0],0.32,stick?th:0.05,stick?mMain:mMain,true);j[s+'Arm']=arm;
+  const fore=limb(arm,[0,-0.32,0],0.3,stick?th:0.045,stick?mMain:mSkin,true);j[s+'Fore']=fore;
+  if(!stick)ball(fore,0.06,mSkin,0,-0.31,0);
+  const leg=limb(hips,[sg*0.1,0,0],0.45,stick?th:0.075,mPants,true);j[s+'Leg']=leg;
+  const shin=limb(leg,[0,-0.45,0],0.45,stick?th:0.065,mPants,true);j[s+'Shin']=shin;
+  if(!stick){const sh=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.07,0.24),new THREE.MeshLambertMaterial({color:0x222222}));sh.position.set(0,-0.46,0.06);shin.add(sh)}
+ });
+ const shadow=new THREE.Mesh(new THREE.CircleGeometry(0.5,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.28,depthWrite:false}));
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=0.015;root.add(shadow);
+ actorLayer.add(root);return{root,j,shadow};
+}
+function disposeObj(o){o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose()});o.parent&&o.parent.remove(o)}
+function rebuildActor(a){if(a._rig)disposeObj(a._rig.root);a._rig=buildRig(a)}
+function applyPose(a,p){
+ const r=a._rig;J.forEach(k=>r.j[k].rotation.set(p[k][0]*D2R,p[k][1]*D2R,p[k][2]*D2R));
+ r.j.hips.position.y=0.92+p.hip;r.j.hips.rotation.set(p.root[0]*D2R,p.root[1]*D2R,p.root[2]*D2R);
+ r.shadow.scale.setScalar(clamp(1-Math.max(0,p.hip)*0.5,0.5,1));
+}
+
+/* ---------- props ---------- */
+const PROPS=['box','sphere','cylinder','cone','tree','house','car','bench','table','lamp','wall'];
+function mk(g,c,x,y,z){const m=new THREE.Mesh(g,c);m.position.set(x,y,z);return m}
+function buildProp(p){
+ const g=new THREE.Group(),c=new THREE.MeshLambertMaterial({color:p.color}),dark=new THREE.MeshLambertMaterial({color:0x3a3a3a}),wood=new THREE.MeshLambertMaterial({color:0x7a5230});
+ const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+ switch(p.kind){
+  case'sphere':g.add(mk(new THREE.SphereGeometry(0.5,20,14),c,0,0.5,0));break;
+  case'cylinder':g.add(mk(new THREE.CylinderGeometry(0.4,0.4,1,18),c,0,0.5,0));break;
+  case'cone':g.add(mk(new THREE.ConeGeometry(0.5,1,18),c,0,0.5,0));break;
+  case'tree':g.add(mk(new THREE.CylinderGeometry(0.12,0.16,1.2,8),wood,0,0.6,0));g.add(mk(new THREE.ConeGeometry(0.75,1.7,10),c,0,1.9,0));g.add(mk(new THREE.ConeGeometry(0.55,1.3,10),c,0,2.6,0));break;
+  case'house':{g.add(mk(B(2.2,1.4,2),c,0,0.7,0));const rf=mk(new THREE.ConeGeometry(1.8,1,4),new THREE.MeshLambertMaterial({color:0x8b3a2e}),0,1.9,0);rf.rotation.y=Math.PI/4;g.add(rf);g.add(mk(B(0.4,0.8,0.05),wood,0,0.4,1.01));g.add(mk(B(0.4,0.4,0.05),new THREE.MeshLambertMaterial({color:0xaee2ff}),0.7,0.9,1.01));break}
+  case'car':{g.add(mk(B(2.2,0.5,1),c,0,0.45,0));g.add(mk(B(1.1,0.42,0.9),c,-0.1,0.9,0));const wg=new THREE.CylinderGeometry(0.24,0.24,0.14,14);[[-0.7,0.5],[0.7,0.5],[-0.7,-0.5],[0.7,-0.5]].forEach(q=>{const w=mk(wg,dark,q[0],0.24,q[1]);w.rotation.x=Math.PI/2;g.add(w)});break}
+  case'bench':g.add(mk(B(1.6,0.08,0.45),wood,0,0.45,0));g.add(mk(B(1.6,0.4,0.07),wood,0,0.75,-0.22));[-0.7,0.7].forEach(x=>g.add(mk(B(0.08,0.45,0.4),dark,x,0.22,0)));break;
+  case'table':g.add(mk(B(1.6,0.08,0.9),wood,0,0.8,0));[[-0.7,-0.38],[0.7,-0.38],[-0.7,0.38],[0.7,0.38]].forEach(q=>g.add(mk(B(0.08,0.8,0.08),dark,q[0],0.4,q[1])));break;
+  case'lamp':g.add(mk(new THREE.CylinderGeometry(0.05,0.07,3,8),dark,0,1.5,0));g.add(mk(new THREE.SphereGeometry(0.22,12,10),new THREE.MeshBasicMaterial({color:0xfff2a8}),0,3.1,0));break;
+  case'wall':g.add(mk(B(4,1.6,0.2),c,0,0.8,0));break;
+  default:g.add(mk(B(1,1,1),c,0,0.5,0));
+ }
+ return g;
+}
+function placeProp(p){const g=p._m;g.position.set(p.x,p.y,p.z);g.scale.setScalar(p.s);g.rotation.y=p.r*D2R}
+function rebuildProp(p){if(p._m)disposeObj(p._m);p._m=buildProp(p);propLayer.add(p._m);placeProp(p)}
+
+/* ---------- actions ---------- */
+const ACTS={wave:['Wave',1.6],jump:['Jump',1],punch:['Punch',0.8],kick:['Kick',1],fall:['Fall down',1],dance:['Dance',3],clap:['Clap',2],point:['Point',1.2],nod:['Nod',1],shake:['Shake head',1],cheer:['Cheer',2],shrug:['Shrug',1.2],laugh:['Laugh',2],scared:['Scared',1.5]};
+function actPose(name,p,T){
+ const o={},s=Math.sin;
+ switch(name){
+ case'wave':o.rArm=[0,0,-150];o.rFore=[0,0,s(T*13)*32];o.head=[0,0,6];break;
+ case'jump':{const air=p>0.25&&p<0.8?s((p-0.25)/0.55*Math.PI):0;const cr=p<0.2?p/0.2:p<0.3?1-(p-0.2)/0.1:p>0.8&&p<0.9?(p-0.8)/0.1:p>=0.9?1-(p-0.9)/0.1:0;
+  o.hip=-0.3*cr+0.8*air;o.lLeg=o.rLeg=[-70*cr-25*air,0,0];o.lShin=o.rShin=[100*cr+45*air,0,0];o.lArm=[0,0,20+140*air];o.rArm=[0,0,-20-140*air];o.spine=[20*cr,0,0];break}
+ case'punch':{const ext=p<0.35?0:p<0.5?sm((p-0.35)/0.15):1-sm((p-0.5)/0.5);
+  o.rArm=[lerp(-40,-92,ext),0,lerp(-20,-6,ext)];o.rFore=[lerp(-130,-4,ext),0,0];o.lArm=[-55,0,15];o.lFore=[-110,0,0];o.spine=[6,lerp(28,-22,ext),0];o.lLeg=[-18,0,0];o.rLeg=[14,0,0];break}
+ case'kick':{const ext=p<0.3?0:p<0.5?sm((p-0.3)/0.2):1-sm((p-0.5)/0.5);
+  o.rLeg=[lerp(-15,-105,ext),0,0];o.rShin=[lerp(70,0,ext),0,0];o.spine=[-14*ext,0,0];o.lArm=[0,0,55];o.rArm=[0,0,-55];o.hip=-0.04;break}
+ case'dance':o.lArm=[0,0,100+40*s(T*8)];o.rArm=[0,0,-100+40*s(T*8+Math.PI)];o.lFore=o.rFore=[-30,0,0];o.hip=-0.07*Math.abs(s(T*6));o.lLeg=[-22*s(T*6),0,0];o.rLeg=[22*s(T*6),0,0];o.lShin=[Math.max(0,s(T*6))*40,0,0];o.rShin=[Math.max(0,-s(T*6))*40,0,0];o.spine=[0,12*s(T*3),10*s(T*3)];o.head=[0,0,8*s(T*6)];break;
+ case'clap':{const c=0.5+0.5*s(T*14);o.lArm=[-60,0,22-22*c];o.rArm=[-60,0,-22+22*c];o.lFore=o.rFore=[-70,0,0];break}
+ case'point':o.rArm=[-90,0,-12];o.rFore=[0,0,0];o.head=[0,-10,0];break;
+ case'nod':o.head=[10+16*s(T*11),0,0];break;
+ case'shake':o.head=[4,34*s(T*12),0];break;
+ case'cheer':o.lArm=[0,0,160];o.rArm=[0,0,-160];o.lFore=o.rFore=[0,0,0];o.hip=0.1*Math.abs(s(T*9));o.head=[-12,0,0];break;
+ case'shrug':o.lArm=[0,0,28];o.rArm=[0,0,-28];o.lFore=o.rFore=[-65,0,0];o.head=[0,0,9];o.spine=[0,0,-3];break;
+ case'laugh':o.spine=[-12+9*s(T*18),0,0];o.head=[-22,0,0];o.lArm=[-30,0,14];o.rArm=[-30,0,-14];o.lFore=o.rFore=[-80,0,0];break;
+ case'scared':o.lArm=[-75,0,-18];o.rArm=[-75,0,18];o.lFore=o.rFore=[-100,0,0];o.spine=[-10+2*s(T*32),0,0];o.hip=-0.1;o.lLeg=o.rLeg=[-25,0,0];o.lShin=o.rShin=[35,0,0];o.head=[-8,0,0];break;
+ }
+ return o;
+}
+
+/* ---------- evaluate an actor at time T ---------- */
+const wrapA=d=>{while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
+const byT=(a,b)=>a.t-b.t;
+function evalActor(a,T){
+ const cl=a.clips;let x=a.x,z=a.z,moving=false,speed=0,trav=0,envW=0;
+ const moves=cl.filter(c=>c.k==='move').sort(byT);
+ for(const m of moves){
+  if(T<m.t)break;const dx=m.to[0]-x,dz=m.to[1]-z,dist=Math.hypot(dx,dz);
+  if(T>=m.t+m.d){x=m.to[0];z=m.to[1];continue}
+  const u=m.d>0?(T-m.t)/m.d:1;x+=dx*u;z+=dz*u;moving=true;speed=m.d>0?dist/m.d:0;trav=dist*u;envW=Math.min(1,(T-m.t)/0.12,(m.t+m.d-T)/0.12);break;
+ }
+ const ev=[];let px=a.x,pz=a.z;
+ moves.forEach(m=>{const dx=m.to[0]-px,dz=m.to[1]-pz;if(Math.hypot(dx,dz)>0.01)ev.push({t:m.t,ry:Math.atan2(dx,dz),d:0.25});px=m.to[0];pz=m.to[1]});
+ cl.filter(c=>c.k==='face').forEach(f=>ev.push({t:f.t,ry:f.deg*D2R,d:f.d}));
+ ev.sort(byT);let ry=a.ry*D2R;
+ for(const e of ev){if(T<e.t)break;const u=e.d>0?clamp((T-e.t)/e.d,0,1):1;const tg=ry+wrapA(e.ry-ry);if(u<1){ry=lerp(ry,tg,sm(u));break}ry=tg}
+ let prev=IDLE,pose=null;
+ for(const p of cl.filter(c=>c.k==='pose').sort(byT)){
+  if(T<p.t)break;if(T>=p.t+p.d){prev=p.pose;continue}
+  pose=bl(prev,p.pose,sm((T-p.t)/p.d));break;
+ }
+ pose=pose||bl(prev,prev,0);
+ if(a.live&&!S._playing)pose=bl(a.live,a.live,0);
+ if(moving&&envW>0){
+  const run=speed>2.6,A=(run?55:32)*D2R,AA=(run?50:26),stride=run?2.4:1.4,ph=2*Math.PI*trav/stride,w=sm(envW);
+  const sn=Math.sin(ph),cs=Math.cos(ph),W={};
+  W.lLeg=[-sn*A/D2R,0,0];W.rLeg=[sn*A/D2R,0,0];W.lShin=[Math.max(0,cs)*A/D2R*1.1,0,0];W.rShin=[Math.max(0,-cs)*A/D2R*1.1,0,0];
+  W.lArm=[sn*AA,0,6];W.rArm=[-sn*AA,0,-6];W.lFore=[-(run?70:12),0,0];W.rFore=[-(run?70:12),0,0];W.spine=[run?14:3,sn*(run?9:5),0];
+  J.forEach(k=>{if(W[k])pose[k]=pose[k].map((v,i)=>lerp(v,W[k][i],w))});
+  pose.hip=lerp(pose.hip,-(run?0.1:0.05)*Math.abs(sn)-(run?0.05:0),w);
+ }
+ for(const c of cl){
+  if(c.k==='say'&&T>=c.t&&T<=c.t+c.d){pose.head=[pose.head[0]+4*Math.sin(T*9),pose.head[1],pose.head[2]+2*Math.sin(T*5)]}
+  if(c.k!=='act'||T<c.t||T>c.t+c.d||!ACTS[c.name])continue;
+  const p=c.d>0?(T-c.t)/c.d:1;
+  if(c.name==='fall'){pose=bl(pose,PRE.lying,sm(p));continue}
+  const o=actPose(c.name,p,T-c.t),e=sm(Math.min(1,p/0.12,(1-p)/0.15));
+  J.forEach(k=>{if(o[k])pose[k]=pose[k].map((v,i)=>lerp(v,o[k][i],e))});
+  if(o.hip!==undefined)pose.hip=lerp(pose.hip,o.hip,e);
+ }
+ return{x,z,ry,pose,moving};
+}
+function sayAt(T){const out=[];S.actors.forEach(a=>a.clips.forEach(c=>{if(c.k==='say'&&T>=c.t&&T<=c.t+c.d)out.push({a,c})}));return out}
+function endOf(){let e=0;S.actors.forEach(a=>a.clips.forEach(c=>{e=Math.max(e,c.t+(c.d||0))}));S.cams.forEach(c=>{e=Math.max(e,c.t)});return e}
+
+/* ---------- camera shots ---------- */
+const DEFCAM={pos:[0,3.6,10.5],tgt:[0,1,0]};
+function shotFor(name,on,T){
+ const act=on&&on!=='all'?findActor(on):null,all=S.actors.map(a=>({a,e:evalActor(a,T)}));
+ const one=act?all.find(q=>q.a===act):null;
+ let cx=0,cz=0,r=1;
+ if(all.length){cx=all.reduce((s,q)=>s+q.e.x,0)/all.length;cz=all.reduce((s,q)=>s+q.e.z,0)/all.length;r=Math.max(1,...all.map(q=>Math.hypot(q.e.x-cx,q.e.z-cz)))}
+ const dir=(ang,y,d,t)=>[t[0]+Math.sin(ang)*d,y,t[2]+Math.cos(ang)*d];
+ if(one){
+  const e=one.e,ry=e.ry,sc=one.a.scale;
+  if(name==='close'){const t=[e.x,1.55*sc,e.z];return{pos:dir(ry+0.35,1.6*sc,1.7*sc,t),tgt:t}}
+  if(name==='medium'){const t=[e.x,1.2*sc,e.z];return{pos:dir(ry+0.5,1.5*sc,4*sc,t),tgt:t}}
+  if(name==='low'){const t=[e.x,1.4*sc,e.z];return{pos:dir(ry+0.4,0.25,3.6*sc,t),tgt:t}}
+  if(name==='behind'){const f=[Math.sin(ry),Math.cos(ry)];return{pos:[e.x-f[0]*2.4+f[1]*0.5,1.9*sc,e.z-f[1]*2.4-f[0]*0.5],tgt:[e.x+f[0]*3,1.3*sc,e.z+f[1]*3]}}
+  if(name==='side'){const t=[e.x,1.1*sc,e.z];return{pos:dir(ry+Math.PI/2,1.3*sc,5*sc,t),tgt:t}}
+  if(name==='top'){return{pos:[e.x+0.01,9,e.z+0.5],tgt:[e.x,0,e.z]}}
+ }
+ const t=[cx,1.1,cz],d=Math.max(name==='wide'?9:6,r*2.6+5);
+ if(name==='top')return{pos:[cx+0.01,Math.max(12,d*1.2),cz+0.5],tgt:[cx,0,cz]};
+ if(name==='side')return{pos:[cx+d,1.6,cz],tgt:t};
+ if(name==='low')return{pos:[cx+d*0.35,0.3,cz+d*0.9],tgt:[cx,1.3,cz]};
+ if(name==='close'||name==='medium'){const dd=name==='close'?Math.max(3,r*1.6+2.5):Math.max(5,r*2+4);return{pos:[cx+dd*0.3,1.6,cz+dd*0.95],tgt:[cx,1.3,cz]}}
+ return{pos:[cx+d*0.3,Math.min(5,d*0.34),cz+d*0.92],tgt:t};
+}
+function evalCam(T){
+ const k=S.cams.slice().sort(byT);let cur=null,prev=null;
+ for(const c of k){if(c.t<=T){prev=cur;cur=c}else break}
+ if(!cur)return null;
+ let pos=cur.pos,tgt=cur.tgt;
+ if(cur.glide>0&&T<cur.t+cur.glide){const u=sm((T-cur.t)/cur.glide),p0=prev||DEFCAM;pos=pos.map((v,i)=>lerp(p0.pos[i],v,u));tgt=tgt.map((v,i)=>lerp(p0.tgt[i],v,u))}
+ return{pos,tgt};
+}
+
+/* ---------- command runner ---------- */
+function findActor(ref){ref=String(ref==null?'':ref).toLowerCase();return S.actors.find(a=>a.id.toLowerCase()===ref||a.name.toLowerCase()===ref)}
+function findTarget(ref,T){const a=findActor(ref);if(a){const e=evalActor(a,T);return{x:e.x,z:e.z}}const p=S.props.find(q=>q.id.toLowerCase()===String(ref).toLowerCase());return p?{x:p.x,z:p.z}:null}
+const cleanId=s=>String(s||'').replace(/[^\w-]/g,'').slice(0,24);
+function ensureProp(c){
+ let p=S.props.find(q=>q.id===cleanId(c.id));
+ if(!p){p={id:cleanId(c.id)||uid('p'),kind:PROPS.includes(c.kind)?c.kind:'box',x:0,y:0,z:0,s:1,r:0,color:'#c9a066'};S.props.push(p)}
+ if(PROPS.includes(c.kind))p.kind=c.kind;
+ p.x=num(c.x,p.x);p.y=num(c.y,p.y);p.z=num(c.z,p.z);p.s=clamp(num(c.s,p.s),0.1,40);p.r=num(c.r,p.r);p.color=hexc(c.color,p.color);rebuildProp(p);return p;
+}
+function ensureActor(c){
+ let a=findActor(c.id||c.name);
+ if(!a){const n=S.actors.length;a={id:cleanId(c.id||c.name)||uid('a'),name:String(c.name||c.id||'Actor '+(n+1)).slice(0,20),type:'stick',color:n%2?'#d94f3d':'#2f6fd1',pants:'#35507a',hair:'#3b2a1a',skin:'#f1c9a0',scale:1,x:(n%5)*2.2-4.4,z:0,ry:0,clips:[],pitch:0.8+(n%4)*0.25};S.actors.push(a)}
+ if(c.name)a.name=String(c.name).slice(0,20);
+ if(c.type==='stick'||c.type==='toon')a.type=c.type;
+ a.color=hexc(c.color,a.color);a.pants=hexc(c.pants,a.pants);a.hair=hexc(c.hair,a.hair);a.skin=hexc(c.skin,a.skin);
+ a.scale=clamp(num(c.scale,a.scale),0.4,3);a.x=num(c.x,a.x);a.z=num(c.z,a.z);a.ry=num(c.ry,a.ry);
+ rebuildActor(a);return a;
+}
+function setBg(){scene.background.set(S.sky);groundM.material.color.set(S.ground);gridH.visible=!!S.grid}
+function resetAll(){S.actors.forEach(a=>a._rig&&disposeObj(a._rig.root));S.props.forEach(p=>p._m&&disposeObj(p._m));S=blank();setBg()}
+const ASPECTS={'16:9':16/9,'9:16':9/16,'1:1':1,'4:3':4/3};
+function runCmds(list){
+ const log=[];let n=0;
+ (Array.isArray(list)?list:[]).forEach((c,i)=>{
+  try{
+   const T=num(c.t,0),a=c.actor!=null?findActor(c.actor):null;
+   const need=()=>{if(!a)throw new Error('no actor "'+c.actor+'"');return a};
+   switch(c.do){
+   case'reset':resetAll();break;
+   case'set':if(c.sky)S.sky=hexc(c.sky,S.sky);if(c.ground)S.ground=hexc(c.ground,S.ground);if(c.grid!=null)S.grid=!!c.grid;if(ASPECTS[c.aspect])S.aspect=c.aspect;if(c.duration!=null)S.dur=clamp(num(c.duration,S.dur),1,600);setBg();break;
+   case'actor':ensureActor(c);break;
+   case'prop':ensureProp(c);break;
+   case'delete':{const q=findActor(c.id);if(q){disposeObj(q._rig.root);S.actors=S.actors.filter(z=>z!==q)}else{const p=S.props.find(z=>z.id===c.id);if(p){disposeObj(p._m);S.props=S.props.filter(z=>z!==p)}}break}
+   case'move':{need();const to=c.to||(c.toward&&findTarget(c.toward,T)&&[findTarget(c.toward,T).x,findTarget(c.toward,T).z]);if(!to)throw new Error('move needs "to":[x,z]');
+    const e=evalActor(a,T),ex=num(to[0],0),ez=num(to[1],0),dist=Math.hypot(ex-e.x,ez-e.z),sp=c.speed==='run'?3.8:1.6;
+    const d=c.d!=null?Math.max(0.1,num(c.d,1)):Math.max(0.2,dist/sp);a.clips.push({t:T,k:'move',to:[ex,ez],d});break}
+   case'face':{need();let deg=c.deg;if(c.toward){const tg=findTarget(c.toward,T),e=evalActor(a,T);if(!tg)throw new Error('no target "'+c.toward+'"');deg=Math.atan2(tg.x-e.x,tg.z-e.z)/D2R}a.clips.push({t:T,k:'face',deg:num(deg,0),d:num(c.d,0.3)});break}
+   case'act':{need();const nm=String(c.name||'').toLowerCase();
+    if((PRE[nm]&&!ACTS[nm])||nm==='stand'||nm==='getup'){const key=nm==='stand'||nm==='getup'?'idle':nm;a.clips.push({t:T,k:'pose',pose:cp(PRE[key]),d:num(c.d,0.6)});break}
+    if(!ACTS[nm])throw new Error('unknown action "'+nm+'"');
+    if(c.toward){const tg=findTarget(c.toward,T),e=evalActor(a,T);if(tg&&nm!=='fall')a.clips.push({t:T,k:'face',deg:Math.atan2(tg.x-e.x,tg.z-e.z)/D2R,d:0.2})}
+    const d=num(c.d,ACTS[nm][1]);a.clips.push({t:T,k:'act',name:nm,d});
+    if(nm==='fall')a.clips.push({t:T+d,k:'pose',pose:cp(PRE.lying),d:0});break}
+   case'pose':{need();const base=c.preset&&PRE[c.preset]?cp(PRE[c.preset]):cp(IDLE);const o=c.pose||{};for(const k in o){if(k==='hip')base.hip=num(o[k],0);else if(Array.isArray(o[k])&&base[k])base[k]=[num(o[k][0],0),num(o[k][1],0),num(o[k][2],0)]}a.clips.push({t:T,k:'pose',pose:base,d:num(c.d,0.4)});break}
+   case'say':{need();const text=String(c.text||'').slice(0,160);if(!text)break;const d=num(c.d,Math.max(1.2,text.split(/\s+/).length*0.4+0.4));a.clips.push({t:T,k:'say',text,d});break}
+   case'cam':{let pos,tgt;if(Array.isArray(c.pos)&&Array.isArray(c.look)){pos=c.pos.map(v=>num(v,0));tgt=c.look.map(v=>num(v,0))}else{const s=shotFor(String(c.shot||'wide'),c.on||'all',T);pos=s.pos;tgt=s.tgt}
+    S.cams=S.cams.filter(q=>Math.abs(q.t-T)>0.01);S.cams.push({t:T,pos,tgt,glide:clamp(num(c.glide,0),0,8)});break}
+   case'clearcam':S.cams=[];break;
+   case'clear':{need();a.clips=[];break}
+   default:throw new Error('unknown command "'+c.do+'"');
+   }
+   n++;
+  }catch(e){log.push('Step '+(i+1)+': '+e.message)}
+ });
+ const end=endOf();if(end+1>S.dur)S.dur=Math.ceil(end+1);
+ return{n,log};
+}
+
+/* ---------- runtime ---------- */
+const cp=p=>bl(p,p,0);
+let T=0,playing=false,lastNow=0,userCam=false,recording=null,voiceOn=false,tapMode=null;
+let selA=null,selP=null,selJ='lArm',tab='ask';
+const orb={tgt:new THREE.Vector3(0,1,0),th:0.3,ph:1.38,dist:10.5};
+const status=m=>{$('stat').textContent=m};
+function setCam(pos,tgt){camera.position.set(pos[0],pos[1],pos[2]);camera.lookAt(tgt[0],tgt[1],tgt[2])}
+function orbApply(){const s=Math.sin(orb.ph);camera.position.set(orb.tgt.x+orb.dist*s*Math.sin(orb.th),orb.tgt.y+orb.dist*Math.cos(orb.ph),orb.tgt.z+orb.dist*s*Math.cos(orb.th));camera.lookAt(orb.tgt)}
+function orbFromCurrent(){const k=evalCam(T);let pos=k?k.pos:DEFCAM.pos,tg=k?k.tgt:DEFCAM.tgt;if(!S.cams.length){pos=[camera.position.x,camera.position.y,camera.position.z];tg=[orb.tgt.x,orb.tgt.y,orb.tgt.z]}
+ orb.tgt.set(tg[0],tg[1],tg[2]);const d=new THREE.Vector3(pos[0]-tg[0],pos[1]-tg[1],pos[2]-tg[2]);orb.dist=Math.max(0.5,d.length());orb.ph=clamp(Math.acos(clamp(d.y/orb.dist,-1,1)),0.1,1.75);orb.th=Math.atan2(d.x,d.z)}
+function curView(){return{pos:[camera.position.x,camera.position.y,camera.position.z].map(v=>+v.toFixed(2)),tgt:[orb.tgt.x,orb.tgt.y,orb.tgt.z].map(v=>+v.toFixed(2))}}
+
+/* ---------- layout ---------- */
+let fixedSize=null;
+function layout(){
+ const ar=ASPECTS[S.aspect]||16/9,col=$('stagecol'),wide=innerWidth>=900;
+ const maxH=wide?Math.max(240,innerHeight-130):Math.max(180,innerHeight*0.42);
+ const W=col.clientWidth||320,w=Math.min(W,maxH*ar),h=w/ar;
+ stage.style.width=w+'px';stage.style.height=h+'px';
+ if(!fixedSize){renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(Math.round(w),Math.round(h),false);camera.aspect=ar;camera.updateProjectionMatrix()}
+}
+new ResizeObserver(layout).observe($('stagecol'));addEventListener('resize',layout);
+
+/* ---------- stage gestures ---------- */
+const ptrs=new Map();let moved=0,startXY=null,pinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(ptrs.size===1){moved=0;startXY=[e.clientX,e.clientY]}pinch=0});
+cv.addEventListener('pointermove',e=>{
+ if(!ptrs.has(e.pointerId)||recording)return;const o=ptrs.get(e.pointerId);const dx=e.clientX-o[0],dy=e.clientY-o[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(moved>8&&!userCam){orbFromCurrent();userCam=true;playing=false;S._playing=false;syncPlay()}
+ if(!userCam)return;
+ if(ptrs.size===1){orb.th-=dx*0.008;orb.ph=clamp(orb.ph-dy*0.008,0.12,1.75)}
+ else if(ptrs.size===2){const p=[...ptrs.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch)orb.dist=clamp(orb.dist*pinch/d,1,60);pinch=d;
+  const r=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0),k=orb.dist*0.0012,mx=dx/2,my=dy/2;orb.tgt.addScaledVector(r,-mx*k);orb.tgt.y=clamp(orb.tgt.y+my*k,0,12)}
+});
+function endPtr(e){const had=ptrs.size===1;ptrs.delete(e.pointerId);if(had&&moved<8&&tapMode)tapGround(e.clientX,e.clientY);if(ptrs.size<2)pinch=0}
+cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId)});
+cv.addEventListener('wheel',e=>{e.preventDefault();if(!userCam){orbFromCurrent();userCam=true}orb.dist=clamp(orb.dist*(1+Math.sign(e.deltaY)*0.1),1,60)},{passive:false});
+function tapGround(cx,cy){
+ const r=cv.getBoundingClientRect(),nx=((cx-r.left)/r.width)*2-1,ny=-((cy-r.top)/r.height)*2+1;
+ const rc=new THREE.Raycaster();rc.setFromCamera({x:nx,y:ny},camera);const pt=new THREE.Vector3();
+ if(!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),pt))return;
+ const a=getA();if(!a)return;const run=tapMode==='run';
+ const res=runCmds([{do:'move',actor:a.id,t:T,to:[+pt.x.toFixed(2),+pt.z.toFixed(2)],speed:run?'run':'walk'}]);
+ const m=a.clips.filter(c=>c.k==='move').sort(byT).pop();if(m&&res.n){T=m.t+m.d}
+ tapMode=null;$('badge').hidden=true;syncUI();touch();
+}
+
+/* ---------- selection helpers ---------- */
+const getA=()=>S.actors.find(a=>a.id===selA)||null;
+const getP=()=>S.props.find(p=>p.id===selP)||null;
+
+/* ---------- voice ---------- */
+function speak(a,text){try{if(!voiceOn||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(text);u.pitch=clamp(a.pitch||1,0.4,2);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+function stopVoice(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
+
+/* ---------- frame ---------- */
+let rec=null;
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt=Math.min(0.1,(now-lastNow)/1000||0);lastNow=now;
+ if(playing){
+  const t0=T;T+=dt;
+  if(voiceOn)S.actors.forEach(a=>a.clips.forEach(c=>{if(c.k==='say'&&t0<c.t&&T>=c.t)speak(a,c.text)}));
+  const lim=recording?S.dur+0.4:S.dur;
+  if(T>=lim){T=Math.min(T,S.dur);playing=false;S._playing=false;syncPlay();if(recording)finishRec()}
+  syncScrub();
+ }
+ S.actors.forEach(a=>{if(!a._rig)return;const e=evalActor(a,T),r=a._rig.root;r.position.set(e.x,0,e.z);r.rotation.y=e.ry;r.scale.setScalar(a.scale);applyPose(a,e.pose)});
+ const sk=!userCam||recording?evalCam(T):null;
+ if(sk)setCam(sk.pos,sk.tgt);else orbApply();
+ $('badge').hidden=!(tapMode||(userCam&&S.cams.length&&!recording));
+ if(tapMode)$('badge').textContent='Tap the floor to '+(tapMode==='run'?'run':'walk')+' there';else if(userCam&&S.cams.length)$('badge').textContent='Free camera';
+ const says=sayAt(T);const txt=says.map(q=>(S.actors.length>1?q.a.name+': ':'')+q.c.text).join('\n');
+ $('sub').textContent=txt;
+ renderer.render(scene,camera);
+ if(recording&&rec){const g=rec.ctx,w=rec.cv.width,h=rec.cv.height;g.drawImage(cv,0,0,w,h);if(txt)drawSub(g,txt,w,h)}
+}
+function drawSub(g,txt,w,h){
+ const fs=Math.round(h*0.05);g.font='600 '+fs+'px Inter,system-ui,sans-serif';g.textAlign='center';g.lineJoin='round';g.lineWidth=fs*0.22;g.strokeStyle='#000';g.fillStyle='#fff';
+ const lines=[];txt.split('\n').forEach(p=>{let cur='';p.split(' ').forEach(wd=>{const t2=cur?cur+' '+wd:wd;if(g.measureText(t2).width>w*0.88&&cur){lines.push(cur);cur=wd}else cur=t2});lines.push(cur)});
+ lines.forEach((l,i)=>{const y=h*0.93-(lines.length-1-i)*fs*1.25;g.strokeText(l,w/2,y);g.fillText(l,w/2,y)});
+}
+
+/* ---------- recording ---------- */
+function pickMime(){const c=['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];for(const m of c){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m}catch(e){}}return''}
+let lastVideo=null;
+function startRec(){
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){$('recOut').className='out err';$('recOut').textContent='This browser cannot record video. Use Chrome, or your phone screen recorder.';return}
+ if(!S.actors.length){$('recOut').className='out err';$('recOut').textContent='Add a character first.';return}
+ const ar=ASPECTS[S.aspect]||16/9,h=num($('xH').value,720),hh=Math.round(h/2)*2,ww=Math.round(h*ar/2)*2;
+ const c=document.createElement('canvas');c.width=ww;c.height=hh;const ctx=c.getContext('2d');rec={cv:c,ctx,chunks:[]};
+ fixedSize=[ww,hh];renderer.setPixelRatio(1);renderer.setSize(ww,hh,false);camera.aspect=ww/hh;camera.updateProjectionMatrix();
+ const mime=pickMime();let mr;
+ try{mr=new MediaRecorder(c.captureStream(30),mime?{mimeType:mime,videoBitsPerSecond:hh>=1000?8e6:hh>=700?5e6:2.5e6}:undefined)}catch(e){abortRec('Recording failed to start: '+e.message);return}
+ rec.mr=mr;rec.mime=mr.mimeType||mime||'video/webm';
+ mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)rec.chunks.push(ev.data)};
+ mr.onstop=()=>{if(!rec||rec.cancel){return}const blob=new Blob(rec.chunks,{type:rec.mime});lastVideo={blob,ext:/mp4/.test(rec.mime)?'mp4':'webm'};
+  const v=$('recVid');v.src=URL.createObjectURL(blob);$('recBox').hidden=false;$('recOut').className='out ok';$('recOut').textContent='Done. '+(blob.size/1048576).toFixed(1)+' MB '+lastVideo.ext.toUpperCase()+'.';endRecUi()};
+ stopVoice();userCam=false;T=0;recording=true;S._playing=true;playing=true;syncPlay();mr.start(500);
+ $('bRec').disabled=true;$('bCancelRec').hidden=false;$('recOut').className='out';$('recOut').textContent='Recording '+ww+'x'+hh+'. Keep this screen open.';
+}
+function finishRec(){if(rec&&rec.mr&&rec.mr.state!=='inactive')rec.mr.stop();recording=null}
+function endRecUi(){recording=null;fixedSize=null;rec=null;$('bRec').disabled=false;$('bCancelRec').hidden=true;layout();syncPlay();syncScrub()}
+function abortRec(msg){if(rec){rec.cancel=true;try{rec.mr&&rec.mr.state!=='inactive'&&rec.mr.stop()}catch(e){}}playing=false;S._playing=false;endRecUi();$('recOut').className='out err';$('recOut').textContent=msg}
+
+/* ---------- persistence ---------- */
+const KEY='pocketstage-v1';let saveTimer=0;
+const ser=()=>JSON.stringify(S,(k,v)=>k[0]==='_'?undefined:v);
+function touch(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,ser())}catch(e){}},500);refreshLists()}
+function loadState(d){
+ resetAll();const b=blank();
+ S.sky=hexc(d.sky,b.sky);S.ground=hexc(d.ground,b.ground);S.grid=!!d.grid;S.aspect=ASPECTS[d.aspect]?d.aspect:'16:9';S.dur=clamp(num(d.dur,20),1,600);
+ (Array.isArray(d.actors)?d.actors:[]).slice(0,12).forEach(q=>{
+  const a={id:cleanId(q.id)||uid('a'),name:String(q.name||'Actor').slice(0,20),type:q.type==='toon'?'toon':'stick',color:hexc(q.color,'#2f6fd1'),pants:hexc(q.pants,'#35507a'),hair:hexc(q.hair,'#3b2a1a'),skin:hexc(q.skin,'#f1c9a0'),scale:clamp(num(q.scale,1),0.4,3),x:num(q.x,0),z:num(q.z,0),ry:num(q.ry,0),pitch:num(q.pitch,1),clips:[]};
+  (Array.isArray(q.clips)?q.clips:[]).forEach(c=>{const t=num(c.t,0),d=Math.max(0,num(c.d,0));
+   if(c.k==='move'&&Array.isArray(c.to))a.clips.push({t,k:'move',to:[num(c.to[0],0),num(c.to[1],0)],d:Math.max(0.1,d)});
+   else if(c.k==='face')a.clips.push({t,k:'face',deg:num(c.deg,0),d});
+   else if(c.k==='pose'&&c.pose)a.clips.push({t,k:'pose',pose:mkPose(c.pose),d});
+   else if(c.k==='act'&&ACTS[c.name])a.clips.push({t,k:'act',name:c.name,d});
+   else if(c.k==='say')a.clips.push({t,k:'say',text:String(c.text||'').slice(0,160),d})});
+  S.actors.push(a);rebuildActor(a)});
+ (Array.isArray(d.props)?d.props:[]).slice(0,80).forEach(q=>{ensureProp(q)});
+ (Array.isArray(d.cams)?d.cams:[]).slice(0,60).forEach(c=>{if(Array.isArray(c.pos)&&Array.isArray(c.tgt))S.cams.push({t:num(c.t,0),pos:c.pos.map(v=>num(v,0)),tgt:c.tgt.map(v=>num(v,0)),glide:num(c.glide,0)})});
+ setBg();selA=S.actors[0]?S.actors[0].id:null;selP=null;T=0;userCam=false;layout();
+}
+
+/* ---------- UI helpers ---------- */
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function chips(host,items,pick,isOn){host.textContent='';items.forEach(it=>{const b=el('button','b'+(isOn&&isOn(it.id)?' on':''),it.label);b.type='button';b.onclick=()=>pick(it.id);host.appendChild(b)})}
+function syncPlay(){$('bPlay').textContent=playing?'Pause':'Play'}
+function syncScrub(){$('scrub').value=String(Math.round(clamp(T/S.dur,0,1)*1000));$('tm').textContent=fmt(T)+' / '+fmt(S.dur)}
+function syncUI(){syncScrub();syncPlay();refreshAll()}
+function colorsTo(a){$('aName').value=a.name;$('aScale').value=a.scale;$('aScaleV').textContent=a.scale.toFixed(2);$('aColor').value=a.color;$('aPants').value=a.pants;$('aHair').value=a.hair;$('aSkin').value=a.skin;$('toonCols').hidden=a.type!=='toon'}
+const clipLabel=c=>c.k==='move'?'Move to ('+c.to[0].toFixed(1)+', '+c.to[1].toFixed(1)+')':c.k==='face'?'Turn to '+Math.round(c.deg)+'°':c.k==='pose'?'Hold pose':c.k==='act'?ACTS[c.name][0]:'“'+c.text+'”';
+
+/* ---------- lists ---------- */
+function refreshLists(){
+ const a=getA();
+ chips($('cast'),S.actors.map(q=>({id:q.id,label:(q.type==='toon'?'3D ':'Stick ')+q.name})),id=>{selA=id;playing=false;S._playing=false;refreshAll()},id=>id===selA);
+ $('actorEd').hidden=!a;if(a)colorsTo(a);
+ const cl=$('clipList');cl.textContent='';
+ if(a)a.clips.slice().sort(byT).forEach(c=>{const li=el('li');li.appendChild(el('span','tag',fmt(c.t)));const b=el('button','t',clipLabel(c));b.type='button';b.onclick=()=>{T=c.t;playing=false;S._playing=false;userCam=false;syncScrub()};li.appendChild(b);
+  const x=el('button','x','×');x.type='button';x.setAttribute('aria-label','Delete');x.onclick=()=>{a.clips=a.clips.filter(q=>q!==c);touch()};li.appendChild(x);cl.appendChild(li)});
+ $('selName').textContent=a?'Directing: '+a.name+' ('+(a.type==='toon'?'3D character':'stickman')+')':'Pick or add a character in Cast.';
+ chips($('props'),S.props.map(p=>({id:p.id,label:p.kind+' '+p.id})),id=>{selP=id;refreshAll()},id=>id===selP);
+ const p=getP();$('propEd').hidden=!p;
+ if(p){[['pX','x'],['pZ','z'],['pY','y'],['pS','s'],['pR','r']].forEach(([i,k])=>{$(i).value=p[k];$(i+'v').textContent=(+p[k]).toFixed(1)});$('pC').value=p.color}
+ const ul=$('camList');ul.textContent='';
+ S.cams.slice().sort(byT).forEach((c,i)=>{const li=el('li');li.appendChild(el('span','tag',fmt(c.t)));const b=el('button','t',c.glide>0?'Glide '+c.glide+'s':'Cut');b.type='button';b.onclick=()=>{T=c.t;playing=false;S._playing=false;userCam=false;syncScrub()};li.appendChild(b);
+  const x=el('button','x','×');x.type='button';x.onclick=()=>{S.cams=S.cams.filter(q=>q!==c);touch()};li.appendChild(x);ul.appendChild(li)});
+ if(!S.cams.length)ul.appendChild(el('li','muted','No shots yet. You are using the free camera.'));
+}
+function refreshJoint(){
+ const a=getA();chips($('joints'),J.map(j=>({id:j,label:JN[j]})),id=>{selJ=id;refreshJoint()},id=>id===selJ);
+ const pose=a?(a.live||evalActor(a,T).pose):IDLE,v=pose[selJ];
+ ['x','y','z'].forEach((k,i)=>{$('j'+k).value=v[i];$('j'+k+'v').textContent=Math.round(v[i])});
+ $('jh').value=Math.round(pose.hip*100);$('jhv').textContent=Math.round(pose.hip*100);
+}
+function refreshAll(){
+ refreshLists();refreshJoint();
+ $('sSky').value=S.sky;$('sGround').value=S.ground;$('sGrid').checked=!!S.grid;$('xDur').value=S.dur;
+ chips($('aspects'),Object.keys(ASPECTS).map(k=>({id:k,label:k})),k=>{S.aspect=k;layout();touch();refreshAll()},id=>id===S.aspect);
+}
+
+/* ---------- tabs and transport ---------- */
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('#panel section').forEach(s=>s.classList.toggle('on',s.dataset.p===tab));if(tab==='pose')refreshJoint()});
+$('bPlay').onclick=()=>{
+ if(recording)return;
+ if(playing){playing=false;S._playing=false;stopVoice();syncPlay();return}
+ if(T>=S.dur-0.05)T=0;userCam=false;S.actors.forEach(a=>a.live=null);playing=true;S._playing=true;stopVoice();syncPlay();
+};
+$('scrub').oninput=e=>{if(recording)return;T=num(e.target.value,0)/1000*S.dur;playing=false;S._playing=false;userCam=false;stopVoice();syncPlay();$('tm').textContent=fmt(T)+' / '+fmt(S.dur)};
+$('bVoice').onclick=()=>{voiceOn=!voiceOn;$('bVoice').textContent=voiceOn?'Voice on':'Voice off';$('bVoice').classList.toggle('on',voiceOn);$('bVoice').setAttribute('aria-pressed',String(voiceOn));if(!voiceOn)stopVoice()};
+const adv=t=>{T=t;playing=false;S._playing=false;syncScrub()};
+
+/* ---------- cast ---------- */
+const PALETTE=['#2f6fd1','#d94f3d','#2f9e5b','#e0a21b','#8e44ad','#16a2b8'];
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
+ const n=S.actors.length;if(n>=8)return;const type=b.dataset.add;
+ runCmds([{do:'actor',id:'c'+(n+1)+uid('').slice(0,2),name:(type==='toon'?'Toon ':'Stick ')+(n+1),type,color:PALETTE[n%PALETTE.length],x:(n%5)*2.2-4.4,z:(n>4?2:0)}]);
+ selA=S.actors[S.actors.length-1].id;touch();refreshAll();
+});
+$('aName').oninput=e=>{const a=getA();if(a){a.name=e.target.value.slice(0,20)||'Actor';touch()}};
+$('aScale').oninput=e=>{const a=getA();if(a){a.scale=num(e.target.value,1);$('aScaleV').textContent=a.scale.toFixed(2);touch()}};
+[['aColor','color'],['aPants','pants'],['aHair','hair'],['aSkin','skin']].forEach(([i,k])=>$(i).oninput=e=>{const a=getA();if(a){a[k]=e.target.value;rebuildActor(a);touch()}});
+$('bDelActor').onclick=()=>{const a=getA();if(!a)return;runCmds([{do:'delete',id:a.id}]);selA=S.actors[0]?S.actors[0].id:null;touch();refreshAll()};
+
+/* ---------- act tab ---------- */
+chips($('acts'),Object.keys(ACTS).map(k=>({id:k,label:ACTS[k][0]})),k=>{const a=getA();if(!a)return;runCmds([{do:'act',actor:a.id,name:k,t:T}]);adv(T+ACTS[k][1]);touch()});
+chips($('presets'),Object.keys(PRENAMES).map(k=>({id:k,label:PRENAMES[k]})),k=>{const a=getA();if(!a)return;a.live=null;runCmds([{do:'pose',actor:a.id,preset:k,t:T,d:0.5}]);adv(T+0.5);touch()});
+$('bWalkTap').onclick=()=>{if(getA()){tapMode=tapMode==='walk'?null:'walk';$('badge').hidden=!tapMode}};
+$('bRunTap').onclick=()=>{if(getA()){tapMode=tapMode==='run'?null:'run';$('badge').hidden=!tapMode}};
+function turn(dg){const a=getA();if(!a)return;const e=evalActor(a,T);a.clips.push({t:T,k:'face',deg:Math.round(e.ry/D2R+dg),d:0.3});adv(T+0.3);touch()}
+$('bTurnL').onclick=()=>turn(90);$('bTurnR').onclick=()=>turn(-90);
+$('bSay').onclick=()=>{const a=getA(),t=$('sayIn').value.trim();if(!a||!t)return;const r=runCmds([{do:'say',actor:a.id,text:t,t:T}]);const c=a.clips.filter(q=>q.k==='say').pop();$('sayIn').value='';if(c)adv(T+c.d);touch();if(r.log.length)status(r.log[0])};
+$('sayIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('bSay').click()});
+function liveEdit(fn){const a=getA();if(!a)return;if(!a.live)a.live=cp(evalActor(a,T).pose);playing=false;S._playing=false;fn(a.live);syncPlay()}
+['x','y','z'].forEach((k,i)=>$('j'+k).oninput=e=>{const v=num(e.target.value,0);liveEdit(p=>{p[selJ][i]=v});$('j'+k+'v').textContent=Math.round(v)});
+$('jh').oninput=e=>{const v=num(e.target.value,0);liveEdit(p=>{p.hip=v/100});$('jhv').textContent=Math.round(v)};
+$('bHold').onclick=()=>{const a=getA();if(!a||!a.live)return;a.clips.push({t:T,k:'pose',pose:cp(a.live),d:0.3});a.live=null;adv(T+0.3);touch()};
+$('bResetPose').onclick=()=>{const a=getA();if(a){a.live=null;refreshJoint()}};
+
+/* ---------- set tab ---------- */
+$('sSky').oninput=e=>{S.sky=e.target.value;setBg();touch()};
+$('sGround').oninput=e=>{S.ground=e.target.value;setBg();touch()};
+$('sGrid').onchange=e=>{S.grid=e.target.checked;setBg();touch()};
+chips($('propAdd'),PROPS.map(k=>({id:k,label:'+ '+k})),k=>{const n=S.props.length;const p=ensureProp({id:k+(n+1),kind:k,x:(n%6)*2-5,z:-3-Math.floor(n/6)*2,color:k==='tree'?'#3f8f4a':k==='house'?'#e8d9b5':k==='car'?'#d94f3d':'#c9a066',s:k==='house'||k==='car'?1.4:1});selP=p.id;touch();refreshAll()});
+[['pX','x'],['pZ','z'],['pY','y'],['pS','s'],['pR','r']].forEach(([i,k])=>$(i).oninput=e=>{const p=getP();if(!p)return;p[k]=num(e.target.value,0);$(i+'v').textContent=p[k].toFixed(1);placeProp(p);touch()});
+$('pC').oninput=e=>{const p=getP();if(p){p.color=e.target.value;rebuildProp(p);touch()}};
+$('bDelProp').onclick=()=>{const p=getP();if(!p)return;runCmds([{do:'delete',id:p.id}]);selP=null;touch();refreshAll()};
+
+/* ---------- shots tab ---------- */
+const SHOTS=[['wide','Wide'],['medium','Medium'],['close','Close-up'],['low','Low angle'],['side','Side'],['behind','Over shoulder'],['top','Top down']];
+chips($('shotBtns'),SHOTS.map(s=>({id:s[0],label:s[1]})),k=>{
+ const a=getA(),all=$('cBoth').checked||!a;
+ runCmds([{do:'cam',t:T,shot:k,on:all?'all':a.id,glide:$('cmGlide').checked?1.5:0}]);userCam=false;playing=false;S._playing=false;touch();
+});
+$('bKeyView').onclick=()=>{if(!userCam)orbFromCurrent();const v=curView();S.cams=S.cams.filter(q=>Math.abs(q.t-T)>0.01);S.cams.push({t:T,pos:v.pos,tgt:v.tgt,glide:$('cmGlide').checked?1.5:0});touch()};
+$('bClearCam').onclick=()=>{S.cams=[];touch()};
+
+/* ---------- export tab ---------- */
+$('xDur').onchange=e=>{S.dur=clamp(num(e.target.value,20),1,600);touch();syncScrub()};
+$('bRec').onclick=startRec;
+$('bCancelRec').onclick=()=>abortRec('Recording cancelled.');
+async function saveFile(name,data,out){
+ const ok=m=>{out.className='out ok';out.textContent=m},bad=m=>{out.className='out err';out.textContent=m};
+ try{
+  const dl=window.claude&&claude.use?await claude.use('downloads'):null;
+  if(dl){await dl.save({filename:name,data});ok('Saved '+name);return}
+  const blob=data instanceof Blob?data:new Blob([data],{type:'application/json'}),cap=window.Capacitor&&Capacitor.Plugins;
+  if(cap&&cap.Filesystem&&cap.Share){
+   const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+   const f=await cap.Filesystem.writeFile({path:name,data:b64,directory:'CACHE'});
+   await cap.Share.share({title:name,url:f.uri,dialogTitle:'Save or share '+name});ok('Ready: '+name+'. Choose Files, Drive or Gallery to keep it.');return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();ok('Download started: '+name)
+ }catch(e){bad(e&&e.code==='declined'?'Save cancelled.':'Could not save: '+((e&&e.message)||e))}
+}
+$('bSaveVid').onclick=()=>{if(lastVideo)saveFile('film.'+lastVideo.ext,lastVideo.blob,$('recOut'))};
+$('bSaveProj').onclick=()=>saveFile('pocketstage-film.json',ser(),$('projOut'));
+$('bLoadProj').onclick=()=>$('fileProj').click();
+$('fileProj').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{loadState(JSON.parse(await f.text()));touch();syncUI();$('projOut').className='out ok';$('projOut').textContent='Opened '+f.name}catch(err){$('projOut').className='out err';$('projOut').textContent='That file is not a Pocketstage project.'}e.target.value=''};
+let nukeT=0;
+$('bNew').onclick=()=>{if(!nukeT){$('bNew').textContent='Tap again to clear';nukeT=setTimeout(()=>{nukeT=0;$('bNew').textContent='Clear everything'},2500);return}clearTimeout(nukeT);nukeT=0;$('bNew').textContent='Clear everything';resetAll();selA=selP=null;T=0;touch();syncUI()};
+$('bDemo').onclick=()=>{loadDemo();touch();syncUI()};
+
+/* ---------- Ask Claude ---------- */
+const GUIDE=`You control "Pocketstage", a phone studio for stickman and 3D-character films. Reply with ONLY one JSON object {"cmds":[...]}. No prose, no code fence.
+World: x right, z toward the default camera, y up, units are metres, a character is 1.8 tall. With ry=0 a character faces +z (toward the default camera); ry is degrees (90 faces +x). Keep scenes inside x and z from -12 to 12. Times "t" are seconds from the start of the film. Commands with the same t happen together, so put sequential actions one after another (walking 5 m takes about 3 s, a spoken line takes about 0.4 s per word).
+Commands, each an object with "do":
+reset: clear everything (only for a brand-new film)
+set: sky "#hex", ground "#hex", grid true/false, aspect "16:9"|"9:16"|"1:1"|"4:3", duration seconds
+actor: id, name, type "stick"|"toon", color, pants, hair, skin (toon only), scale 0.5-2, x, z, ry
+prop: id, kind box|sphere|cylinder|cone|tree|house|car|bench|table|lamp|wall, x, y, z, s (size multiplier), r (turn degrees), color
+move: actor, t, to [x,z], speed "walk"|"run" (or d seconds)
+face: actor, t, deg, or toward (an actor or prop id), d
+act: actor, t, name: wave jump punch kick fall dance clap point nod shake cheer shrug laugh scared, or sit stand getup (these stay until changed). Optional toward, optional d. After fall use getup to stand again.
+pose: actor, t, preset (idle sit handsup angry sad point crouch lying) and/or pose {spine,head,lArm,lFore,rArm,rFore,lLeg,lShin,rLeg,rShin: [xDeg,yDeg,zDeg], hip: metres}, d
+say: actor, t, text (short), d optional
+cam: t, shot wide|medium|close|low|top|side|behind, on (actor id or "all"), glide seconds (0 is a hard cut); or pos [x,y,z] with look [x,y,z]
+clearcam; delete {id}; clear {actor} removes one actor's timeline
+Craft: open on a wide shot, cut to medium or close-up on whoever speaks, show reactions, end on a punchline. Give each character a distinct color. Create actors and props first, with t=0 for setup.`;
+function filmSummary(){return'Actors: '+(S.actors.map(a=>a.id+' ('+a.name+', '+a.type+')').join('; ')||'none')+'. Props: '+(S.props.map(p=>p.id+':'+p.kind).join(', ')||'none')+'. Film length used so far: '+endOf().toFixed(1)+' s.'}
+const IDEAS=['Two stickmen argue over the last pizza slice, one punches the other, who falls over, then they make up.','A 3D character walks into a park, trips on a bench, and everyone laughs.','Stickman runs away from a big scary tree, hides behind a house, and peeks out.','Two friends dance at a party and a car crashes in.'];
+chips($('ideas'),IDEAS.map((s,i)=>({id:i,label:s.length>42?s.slice(0,40)+'…':s})),i=>{$('askIn').value=IDEAS[i]});
+function parseCmds(txt){const s=txt.indexOf('{'),e=txt.lastIndexOf('}');let v;if(s>=0&&e>s){try{v=JSON.parse(txt.slice(s,e+1))}catch(x){}}if(!v){const a=txt.indexOf('['),b=txt.lastIndexOf(']');if(a>=0&&b>a)v=JSON.parse(txt.slice(a,b+1))}if(!v)throw new Error('No JSON found');return Array.isArray(v)?v:v.cmds}
+function applyCmds(list,out){
+ const r=runCmds(list);if(!S.actors.find(a=>a.id===selA))selA=S.actors[0]?S.actors[0].id:null;T=0;userCam=false;playing=false;S._playing=false;touch();syncUI();
+ out.className='out '+(r.log.length&&!r.n?'err':'ok');out.textContent='Applied '+r.n+' steps. Press Play.'+(r.log.length?'\nSkipped:\n'+r.log.slice(0,6).join('\n'):'');
+}
+let ask=null,askCtl=null;
+const errCopy={not_granted:'Allow Claude for this page when asked, or use the paste method below.',rate_limited:'Too many requests or your Claude limit is reached. Try later.',cancelled:'Stopped.',invalid_json:'Claude did not return usable commands. Try again with a simpler request.'};
+(async()=>{try{ask=window.claude&&claude.use?await claude.use('sample'):null}catch(e){ask=null}
+ if(!ask){$('bAsk').disabled=true;document.querySelector('details').open=true;$('askOut').textContent='Direct Claude link works only inside Claude. Here: tap Copy command guide below, paste it into the Claude app with your scene idea, then paste Claude\'s JSON reply and tap Run JSON.'}})();
+$('bAsk').onclick=async()=>{
+ const req=$('askIn').value.trim();if(!req||!ask)return;
+ const fresh=$('askNew').checked||!S.actors.length;
+ const prompt=GUIDE+'\n\nCurrent film: '+(fresh?'empty or to be replaced. Begin with {"do":"reset"}.':filmSummary()+' Add to it: new actions start after t='+endOf().toFixed(1)+' unless the request says otherwise; do not reset.')+'\n\nRequest from the filmmaker: '+req+'\n\nReply with the JSON object only.';
+ askCtl=new AbortController();$('bAsk').disabled=true;$('bStopAsk').hidden=false;$('askOut').className='out';$('askOut').textContent='Thinking...';
+ try{const res=await ask(prompt,{modelTier:'default',cache:false,signal:askCtl.signal,onText:({text})=>{$('askOut').textContent='Claude is writing the scene… '+text.length+' characters'}});
+  applyCmds(parseCmds(res.text),$('askOut'))}
+ catch(e){$('askOut').className='out err';$('askOut').textContent=(e&&errCopy[e.code])||('Something went wrong: '+((e&&e.message)||e))}
+ finally{$('bAsk').disabled=false;$('bStopAsk').hidden=true}
+};
+$('bStopAsk').onclick=()=>askCtl&&askCtl.abort();
+$('bCopyGuide').onclick=async()=>{try{await navigator.clipboard.writeText(GUIDE+'\n\nMy scene: (describe it here)');$('jsonOut').className='out ok';$('jsonOut').textContent='Guide copied. Paste it in a chat with Claude, add your scene, then paste the JSON reply below.'}catch(e){$('jsonIn').value=GUIDE;$('jsonIn').select();$('jsonOut').className='out';$('jsonOut').textContent='Copy was blocked. The guide is in the box: select all, copy it, then clear the box.'}};
+$('bRunJson').onclick=()=>{try{applyCmds(parseCmds($('jsonIn').value),$('jsonOut'))}catch(e){$('jsonOut').className='out err';$('jsonOut').textContent='Could not read that: '+e.message}};
+
+/* ---------- demo film ---------- */
+function loadDemo(){
+ resetAll();selP=null;
+ const C=[{do:'set',sky:'#9fd3f5',ground:'#7fc06a',duration:21},
+ {do:'prop',id:'tree1',kind:'tree',x:-6.5,z:-3,s:1.5,color:'#3f8f4a'},{do:'prop',id:'tree2',kind:'tree',x:7,z:-4.5,s:1.3,color:'#2f7a3d'},{do:'prop',id:'house1',kind:'house',x:2,z:-10,s:2.2,color:'#e8d9b5'},{do:'prop',id:'bench1',kind:'bench',x:-2.5,z:-3,s:1.2,color:'#c9a066'},{do:'prop',id:'lamp1',kind:'lamp',x:4.5,z:-3,s:1,color:'#444444'},
+ {do:'actor',id:'ravi',name:'Ravi',type:'stick',color:'#2f6fd1',x:-5,z:0,ry:90},{do:'actor',id:'mira',name:'Mira',type:'toon',color:'#e2574c',pants:'#2d3e63',hair:'#2a1b12',x:4.5,z:0,ry:-90},
+ {do:'cam',t:0,shot:'wide',on:'all'},{do:'move',actor:'ravi',t:0.4,to:[-1.2,0],speed:'walk'},
+ {do:'act',actor:'ravi',t:2.3,name:'wave',toward:'mira'},{do:'cam',t:2.3,shot:'medium',on:'all'},{do:'say',actor:'ravi',t:2.6,text:'Hey Mira! Nice day, right?',d:2.8},
+ {do:'cam',t:5.6,shot:'close',on:'mira'},{do:'face',actor:'mira',t:5.4,toward:'ravi'},{do:'say',actor:'mira',t:5.6,text:'It was. Until you showed up.',d:2.8},{do:'act',actor:'mira',t:5.6,name:'shrug'},
+ {do:'cam',t:8.6,shot:'medium',on:'all'},{do:'say',actor:'ravi',t:8.6,text:'Ouch. That hurts my feelings.',d:2.8},{do:'move',actor:'mira',t:8.8,to:[0.5,0],speed:'walk'},
+ {do:'cam',t:11.4,shot:'low',on:'all'},{do:'act',actor:'mira',t:11.4,name:'kick',toward:'ravi'},{do:'act',actor:'ravi',t:11.9,name:'fall'},{do:'cam',t:12.4,shot:'side',on:'all',glide:1.5},
+ {do:'cam',t:13.6,shot:'close',on:'ravi'},{do:'say',actor:'ravi',t:13.6,text:'Worth it.',d:1.4},
+ {do:'act',actor:'ravi',t:15.2,name:'getup',d:0.8},{do:'act',actor:'mira',t:15.2,name:'laugh',d:2},
+ {do:'cam',t:16.5,shot:'wide',on:'all',glide:2},{do:'act',actor:'ravi',t:16.8,name:'dance',d:3.5},{do:'act',actor:'mira',t:16.8,name:'dance',d:3.5}];
+ runCmds(C);S.dur=21;selA='ravi';T=0;userCam=false;layout();
+}
+
+/* ---------- boot ---------- */
+try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(d&&Array.isArray(d.actors)&&d.actors.length)loadState(d);else loadDemo()}else loadDemo()}catch(e){loadDemo()}
+layout();syncUI();requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
